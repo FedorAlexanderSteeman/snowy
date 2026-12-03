@@ -1,0 +1,76 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "cd \"$(cygpath -u '${workspaceFolder}')\" && make",
+      "options": {
+        "shell": {
+          "executable": "C:\\Applications\\msys64\\usr\\bin\\bash.exe",
+          "args": [
+            "--login",
+            "-c"
+          ]
+        },
+        "env": {
+          "MSYS2_PATH_TYPE": "inherit"
+        }
+      },
+      "problemMatcher": {
+        "owner": "cmoc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": {
+          "regexp": "^(.*):(\\d+):\\s*(error|warning):\\s*(.*)$",
+          "file": 1,
+          "line": 2,
+          "severity": 3,
+          "message": 4
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "build disk image",
+      "type": "shell",
+      "command": "cd \"$(cygpath -u '${workspaceFolder}')\" && make dsk",
+      "options": {
+        "shell": {
+          "executable": "C:\\Applications\\msys64\\usr\\bin\\bash.exe",
+          "args": [
+            "--login",
+            "-c"
+          ]
+        },
+        "env": {
+          "MSYS2_PATH_TYPE": "inherit"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "clean",
+      "type": "shell",
+      "command": "cd \"$(cygpath -u '${workspaceFolder}')\" && make clean",
+      "options": {
+        "shell": {
+          "executable": "C:\\Applications\\msys64\\usr\\bin\\bash.exe",
+          "args": [
+            "--login",
+            "-c"
+          ]
+        },
+        "env": {
+          "MSYS2_PATH_TYPE": "inherit"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

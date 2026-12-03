@@ -1,0 +1,8 @@
+{
+  "files.eol": "\n",
+  "C_Cpp.default.cStandard": "c99",
+  "C_Cpp.errorSquiggles": "disabled",
+  "editor.rulers": [
+    100
+  ]
+}
