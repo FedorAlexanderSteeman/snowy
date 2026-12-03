@@ -4,16 +4,33 @@
 
 extern const unsigned char game_palette[16];   /* index 0 = background */
 
-/* assets/snowy2.png */
+/* sprite group 'snowy': every frame is the same size */
 #define SNOWY_W_PX     12
 #define SNOWY_W_BYTES  6
 #define SNOWY_H        24
-extern const unsigned char snowy_pixels[144];
 
 /* assets/platform_tile1.png */
 #define TILE_W_PX     16
 #define TILE_W_BYTES  8
 #define TILE_H        16
 extern const unsigned char tile_pixels[128];
+
+/* assets/snowy2.png */
+extern const unsigned char snowy_stand_pixels[144];
+
+/* assets/snowy2.png (mirrored) */
+extern const unsigned char snowy_stand_left_pixels[144];
+
+/* assets/snowy3.png */
+extern const unsigned char snowy_walk1_pixels[144];
+
+/* assets/snowy3.png (mirrored) */
+extern const unsigned char snowy_walk1_left_pixels[144];
+
+/* assets/snowy4.png */
+extern const unsigned char snowy_walk2_pixels[144];
+
+/* assets/snowy4.png (mirrored) */
+extern const unsigned char snowy_walk2_left_pixels[144];
 
 #endif

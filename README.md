@@ -1,8 +1,9 @@
-# Snowy (CoCo 3, CMOC) - Step 3
+# Snowy (CoCo 3, CMOC) - Step 4
 
 A floor of 16x16 tiles along the bottom of a 320x192, 16-colour screen, with Snowy standing
 on it. Dark blue background, black border. **Left / Right arrow keys walk Snowy; he stops at
-the screen edges.** (Click the emulator first so it has keyboard focus.)
+the screen edges, faces the way he walks, and his feet animate while he moves.** (Click the
+emulator first so it has keyboard focus.)
 
 ## 1. Tools (MSYS2)
 
@@ -36,9 +37,11 @@ make dsk       # build/snowy.dsk  (SNOWY.BIN on a Disk Basic image)
 `build\snowy.dsk` is already on your Windows drive, so mount it directly in your emulator
 and type: `LOADM"SNOWY":EXEC`
 
-The graphics C files (`src/gfx_data.c/.h`) are already generated and included, so a normal build
-needs no Python and no PNGs. If you change a PNG in `assets/`, run `make gfx` (needs Python with
-Pillow; `make gfx PYTHON=py` uses Windows Python) to regenerate them.
+**Artwork is converted automatically.** `make` regenerates `src/gfx_data.c/.h` whenever a PNG in
+`assets/` (or `tools/png2gfx.py`) is newer than them, so the graphics are always fresh. `make gfx`
+forces it. This needs Python with Pillow. The Makefile uses `.venv\Scripts\python.exe` if the
+project has a venv, otherwise the Windows `py` launcher (`make PYTHON=...` overrides). If `make`
+says Pillow is missing, install it in the venv from PowerShell: `pip install pillow`.
 
 Colours: the palette values are for an **RGB** monitor. If the emulator is set to composite
 (XRoar: TV input), the same values show up as different colours. Switch it to RGB.
@@ -47,12 +50,13 @@ Colours: the palette values are for an **RGB** monitor. If the emulator is set t
 
 | File | Purpose |
 |---|---|
-| `assets/snowy2.png`, `assets/platform_tile1.png` | the artwork |
-| `tools/png2gfx.py` | PNGs -> `src/gfx_data.c/.h` (4 bits per pixel, one shared palette) |
+| `assets/snowy2.png`, `snowy3.png`, `snowy4.png` | Snowy: standing, walk 1, walk 2 (facing right) |
+| `assets/platform_tile1.png` | the floor tile |
+| `tools/png2gfx.py` | PNGs -> `src/gfx_data.c/.h` (4 bits per pixel, one shared palette, mirrored copies) |
 | `src/gfx.c/.h` | enter 320x192x16 mode, load palette, clear screen, copy an image / fill a rectangle, wait for vsync |
 | `src/input.c/.h` | read the Left / Right arrow keys straight from the keyboard matrix |
-| `src/main.c` | draws the floor and Snowy, then the movement loop |
-| `Makefile` | build, make disk image |
+| `src/main.c` | draws the floor and Snowy, then the movement and animation loop |
+| `Makefile` | regenerate graphics, build, make disk image |
 
 ## 4. How it works (short)
 
@@ -80,9 +84,20 @@ Colours: the palette values are for an **RGB** monitor. If the emulator is set t
 * **Redrawing:** Snowy is drawn at the new position, then only the 1-byte-wide strip he just left is
   filled with the background colour, instead of clearing and redrawing the whole sprite.
 
+* **Walk cycle:** `cycle_right` / `cycle_left` in `main.c` list the pictures in order: standing,
+  walk 1, standing, walk 2. Each is shown for `FRAMES_PER_ANIM` frames (8) while a direction key is held
+  and Snowy is not at an edge. Releasing a key, or hitting an edge, returns to the standing picture.
+  To try a different flow, reorder the entries or change `FRAMES_PER_ANIM`.
+* **Facing left:** the converter makes a mirrored copy of every Snowy picture (`..._left_pixels`).
+* **Common size:** all Snowy pictures are padded to the largest one (12x24), feet aligned at the bottom.
+  Your `snowy2.png` is 12x23, so it gets one transparent row on top.
+* **Greys:** the screen only has 4 brightness levels per colour, and the grey in `snowy3/4` (808080)
+  would round to a lighter palette entry than the grey in `snowy2` (686868). `GFX_OPTS` in the
+  Makefile has `--map 808080=686868` so they match. The converter prints which source colours end
+  up in which palette entry; add `--preview` to also see the pictures as text.
+
 ## 5. Next steps
 
-1. Snowy faces the direction he walks (a mirrored copy of the image).
-2. Jump and gravity.
-3. Real transparency (skip index-0 nibbles) and odd x positions.
-4. Double buffering.
+1. Jump and gravity.
+2. Real transparency (skip index-0 nibbles) and odd x positions.
+3. Double buffering.
