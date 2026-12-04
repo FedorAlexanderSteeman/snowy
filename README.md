@@ -31,8 +31,7 @@ VS Code. **Ctrl+Shift+B** runs `make` through MSYS2's bash (see `.vscode/tasks.j
 edit the path there if MSYS2 is not in `C:\msys64`).
 
 ```
-make           # build/snowy.bin
-make dsk       # build/snowy.dsk  (SNOWY.BIN on a Disk Basic image)
+make           # builds build/snowy.bin AND build/snowy.dsk (SNOWY.BIN on a Disk Basic image)
 ```
 `build\snowy.dsk` is already on your Windows drive, so mount it directly in your emulator
 and type: `LOADM"SNOWY":EXEC`

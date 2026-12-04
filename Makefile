@@ -1,7 +1,9 @@
 # Snowy (CoCo 3) - build with CMOC from an MSYS2 (or any Unix-like) shell
 #
-#   make        regenerate graphics if a PNG changed, then build build/snowy.bin
-#   make dsk    build/snowy.dsk  (Disk Basic image holding SNOWY.BIN; mount it in your emulator)
+#   make        regenerate graphics if a PNG changed, then build BOTH
+#                 build/snowy.bin  the program
+#                 build/snowy.dsk  Disk Basic image holding SNOWY.BIN (mount it in your emulator)
+#   make dsk    same as make (kept as a shortcut)
 #   make gfx    force regeneration of src/gfx_data.c/.h from the PNGs
 #   make clean
 
@@ -30,7 +32,7 @@ GFX_PNGS  := $(foreach s,$(GFX_SPECS),$(word 2,$(subst =, ,$(s))))
 # --bg: background colour (RRGGBB). --map: treat the walk frames' grey as the standing frame's grey.
 GFX_OPTS  := --bg 000055 --map 808080=686868
 
-all: $(BUILD)/$(TARGET).bin
+all: $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).dsk
 
 $(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
 	$(CMOC) $(CFLAGS) -c -o $@ $<
