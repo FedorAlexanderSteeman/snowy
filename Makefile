@@ -10,7 +10,8 @@
 CMOC    ?= cmoc
 TARGET  := snowy
 BUILD   := build
-SRCS    := src/main.c src/gfx.c src/input.c src/gfx_data.c
+SRCS    := src/main.c src/snowy.c src/patrol.c src/sprite.c src/level.c src/anim.c \
+           src/gfx.c src/input.c src/gfx_data.c
 OBJS    := $(SRCS:src/%.c=$(BUILD)/%.o)
 
 # Python for the PNG converter. Uses the project's .venv if there is one, else the Windows
@@ -27,14 +28,21 @@ GFX_SPECS := \
     snowy:stand=assets/snowy2.png \
     snowy:walk1=assets/snowy3.png \
     snowy:walk2=assets/snowy4.png \
-    tile=assets/platform_tile1.png
-GFX_PNGS  := $(foreach s,$(GFX_SPECS),$(word 2,$(subst =, ,$(s))))
-# --bg: background colour (RRGGBB). --map: treat the walk frames' grey as the standing frame's grey.
-GFX_OPTS  := --bg 000055 --map 808080=686868
+    snowy:jump1=assets/snowy5.png \
+    snowy:jump2=assets/snowy6.png \
+    imp:stand=assets/imp2.png \
+    imp:walk1=assets/imp3.png \
+    imp:walk2=assets/imp4.png \
+    tile=assets/platform1.png
+GFX_PNGS  := assets/palette.png $(foreach s,$(GFX_SPECS),$(word 2,$(subst =, ,$(s))))
+# The 16 screen colours come from assets/palette.png (reading order, slot 0 = transparent/background);
+# every picture is mapped to its nearest colours. --bg is the colour slot 0 shows on screen.
+GFX_OPTS  := --bg 000055 --palette assets/palette.png
 
 all: $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).dsk
 
-$(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
+# Objects also depend on the Makefile itself, so changing the file list or flags forces a rebuild.
+$(BUILD)/%.o: src/%.c $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CMOC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD)/$(TARGET).bin: $(OBJS)

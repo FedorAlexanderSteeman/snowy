@@ -1,8 +1,19 @@
+/*
+ * input.h - which keys are held down right now.
+ */
 #ifndef INPUT_H
 #define INPUT_H
 
-/* Each returns nonzero while the key is held down. Reads the keyboard matrix directly (PIA0). */
-unsigned char input_left(void);    /* Left arrow  */
-unsigned char input_right(void);   /* Right arrow */
+typedef struct {
+    unsigned char left;     /* Left arrow  held? (nonzero = yes) */
+    unsigned char right;    /* Right arrow held? */
+    unsigned char up;       /* Up arrow held? (jump) */
+} Input;
+
+/* The keys as they were when input_update() was last called. Entities read this. */
+extern Input input;
+
+/* Scan the keyboard (once per frame, from main) and refresh 'input'. */
+void input_update(void);
 
 #endif

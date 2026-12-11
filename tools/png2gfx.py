@@ -6,7 +6,7 @@ All images share ONE 16-entry palette, because the screen has only one.
 
 Image specs (listed after the options):
 
-    tile=assets/platform_tile1.png          a plain image, converted as it is
+    tile=assets/platform1.png               a plain image, converted as it is
     snowy:stand=assets/snowy2.png           one frame of a sprite GROUP ("snowy")
     snowy:walk1=assets/snowy3.png
 
@@ -22,7 +22,12 @@ Colours
 * The GIME palette has 4 levels per colour channel (6 bits), so each RGB value is rounded to the
   nearest of 0, 85, 170, 255. These are RGB-monitor values.
 * Palette index 0 = background (--bg). Pixels with alpha < 128 become index 0.
-* Every other distinct colour gets the next free index, in the order images are listed.
+* With --palette FILE.png the 16 screen colours are the ones you drew in that image, in reading
+  order (left to right, top to bottom). Slot 0 is the transparent/background slot. Every pixel of
+  every picture is then mapped to the NEAREST of the other 15 colours, so all pictures are
+  restricted to that one palette. The mapping is printed so you can check it.
+* Without --palette, every other distinct colour gets the next free index, in the order the
+  images are listed.
 * --map RRGGBB=RRGGBB replaces one source colour by another before rounding (useful when two
   slightly different greys in your art would otherwise round to different palette entries).
 * Pixels are packed two per byte, left pixel in the high nibble.
@@ -31,6 +36,7 @@ Colours
 import argparse
 import os
 import sys
+from collections import Counter, defaultdict
 from PIL import Image, ImageOps
 
 
@@ -49,7 +55,8 @@ def hex_rgb(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="output path without extension")
-    ap.add_argument("--bg", default="000055", help="background colour, RRGGBB hex")
+    ap.add_argument("--bg", default="000055", help="background colour, RRGGBB hex (what palette slot 0 shows on screen)")
+    ap.add_argument("--palette", metavar="PNG", help="image holding the 16 palette colours in reading order; slot 0 = transparent")
     ap.add_argument("--map", action="append", default=[], metavar="FROM=TO",
                     help="replace source colour FROM by TO (RRGGBB) before rounding; repeatable")
     ap.add_argument("--preview", action="store_true", help="also print each image as ASCII art")
@@ -62,11 +69,13 @@ def main():
         remap[hex_rgb(a)] = hex_rgb(b)
 
     # ---- load everything -------------------------------------------------------------
+    originals = []                # (path, image exactly as loaded): only used for the colour check
     plain = []                    # (name, path, image)
     groups = {}                   # group -> list of (frame, path, image), in order
     for spec in args.images:
         left, path = spec.split("=", 1)
         im = Image.open(path).convert("RGBA")
+        originals.append((path, im))
         if ":" in left:
             g, n = left.split(":", 1)
             groups.setdefault(g, []).append((n, path, im))
@@ -95,10 +104,49 @@ def main():
             entries.append((f"{g}_{n}", g, path, canvas))
             entries.append((f"{g}_{n}_left", g, path + " (mirrored)", ImageOps.mirror(canvas)))
 
+    # ---- palette ---------------------------------------------------------------------
+    fixed = None                  # list of 16 (r, g, b) when --palette is used
+    if args.palette:
+        pim = Image.open(args.palette).convert("RGBA")
+        pw, ph = pim.size
+        if pw * ph != 16:
+            sys.exit(f"error: {args.palette} must contain exactly 16 pixels (e.g. 8x2); it has {pw * ph}")
+        slots = [pim.getpixel((x, y)) for y in range(ph) for x in range(pw)]
+        if slots[0][3] >= 128:
+            print(f"warning: slot 0 of {args.palette} is not transparent; it is always treated as transparent/background")
+        fixed = [(0, 0, 0)] + [p[:3] for p in slots[1:]]
+        palette = [to_gime(*hex_rgb(args.bg))] + [to_gime(*p) for p in fixed[1:]]
+        seen = {}
+        for i, v in enumerate(palette):
+            if i in seen.values():
+                continue
+            twins = [j for j, w in enumerate(palette) if w == v]
+            if len(twins) > 1 and twins[0] == i:
+                print(f"warning: palette slots {twins} look identical on the screen (GIME ${v:02X})")
+            seen[v] = i
+    else:
+        palette = [to_gime(*hex_rgb(args.bg))]
+    index_of = {}                 # dynamic mode: GIME value -> palette index
+    nearest = {}                  # fixed mode: source colour -> (index, distance)
+    source_of = {}                # palette index -> set of source colours that landed there
+
+    def map_colour(rgb):
+        """Palette index for an opaque source colour."""
+        if fixed is not None:
+            if rgb not in nearest:
+                best = min(range(1, 16), key=lambda i: sum((a - b) ** 2 for a, b in zip(rgb, fixed[i])))
+                dist = sum((a - b) ** 2 for a, b in zip(rgb, fixed[best])) ** 0.5
+                nearest[rgb] = (best, dist)
+            return nearest[rgb][0]
+        v = to_gime(*rgb)
+        if v not in index_of:
+            if len(palette) >= 16:
+                sys.exit("error: more than 15 colours + background after rounding")
+            index_of[v] = len(palette)
+            palette.append(v)
+        return index_of[v]
+
     # ---- quantise --------------------------------------------------------------------
-    palette = [to_gime(*hex_rgb(args.bg))]
-    index_of = {}
-    source_of = {}                # GIME value -> set of source colours that landed there
     converted = []                # (symbol, group, path, w, h, packed bytes, indices)
     for sym, g, path, im in entries:
         w, h = im.size
@@ -110,14 +158,9 @@ def main():
                     pix.append(0)
                     continue
                 r, gr, b = remap.get((r, gr, b), (r, gr, b))
-                v = to_gime(r, gr, b)
-                if v not in index_of:
-                    if len(palette) >= 16:
-                        sys.exit("error: more than 15 colours + background after rounding")
-                    index_of[v] = len(palette)
-                    palette.append(v)
-                source_of.setdefault(v, set()).add((r, gr, b))
-                pix.append(index_of[v])
+                idx = map_colour((r, gr, b))
+                source_of.setdefault(idx, set()).add((r, gr, b))
+                pix.append(idx)
         data = [(pix[y * w + x] << 4) | pix[y * w + x + 1] for y in range(h) for x in range(0, w, 2)]
         converted.append((sym, g, path, w, h, data, pix))
 
@@ -155,11 +198,59 @@ def main():
                 f.write("    " + ", ".join(f"0x{v:02X}" for v in row) + ("," if y < h - 1 else "") + "\n")
             f.write("};\n\n")
 
+    # ---- colour check ----------------------------------------------------------------
+    # Your pictures are only READ here; nothing below changes them. This lists colours the screen
+    # cannot show exactly (a channel not 00, 55, AA or FF), and colours that are not one of the
+    # palette slots, and where each ends up.
+    levels = {0, 85, 170, 255}
+    lines = []
+    for path, pim in originals:
+        cnt, where, semi = Counter(), defaultdict(list), []
+        pw_, ph_ = pim.size
+        for y in range(ph_):
+            for x in range(pw_):
+                r, gr, b, a = pim.getpixel((x, y))
+                if 0 < a < 255:
+                    semi.append((x, y, a))
+                if a >= 128:
+                    cnt[(r, gr, b)] += 1
+                    where[(r, gr, b)].append((x, y))
+        for rgb, n in sorted(cnt.items(), key=lambda kv: -kv[1]):
+            off = any(c not in levels for c in rgb)
+            slot = None
+            if fixed is not None:
+                slot = nearest.get(remap.get(rgb, rgb), (None, 0))[0]
+                exact = fixed[slot] == rgb if slot is not None else False
+            else:
+                exact = not off
+            if exact:
+                continue
+            why = "is not one of the screen's colour levels (00/55/AA/FF)" if off else "is not in the palette"
+            dest = f" -> shown as slot {slot} ({'%02X%02X%02X' % fixed[slot]})" if slot is not None else ""
+            pos = f" at {where[rgb][:3]}" if n <= 3 else ""
+            lines.append(f"  {os.path.basename(path)}: {'%02X%02X%02X' % rgb} x{n}{pos} {why}{dest}")
+        for x, y, a in semi:
+            lines.append(f"  {os.path.basename(path)}: pixel ({x},{y}) is semi-transparent (alpha {a}); "
+                         f"{'drawn as a solid pixel' if a >= 128 else 'treated as transparent'}")
+    print("colour check (your pictures are not changed):" if lines else "colour check: every colour is an exact palette colour")
+    for ln in lines:
+        print(ln)
+
     # ---- report ----------------------------------------------------------------------
     print("palette (index = GIME value <- source colours):")
     for i, v in enumerate(palette):
-        src = ", ".join("%02X%02X%02X" % c for c in sorted(source_of.get(v, [])))
-        print(f"  {i:2d} = ${v:02X}" + ("  background" if i == 0 else f"  <- {src}"))
+        src = ", ".join("%02X%02X%02X" % c for c in sorted(source_of.get(i, [])))
+        if i == 0:
+            label = "  background / transparent"
+        elif fixed is not None:
+            label = "  = %02X%02X%02X in %s" % (fixed[i] + (os.path.basename(args.palette),)) + (f"   <- {src}" if src else "   (unused)")
+        else:
+            label = f"  <- {src}"
+        print(f"  {i:2d} = ${v:02X}{label}")
+    if fixed is not None:
+        far = [(rgb, d, i) for rgb, (i, d) in nearest.items() if d > 40]
+        for rgb, d, i in sorted(far, key=lambda t: -t[1]):
+            print("note: source colour %02X%02X%02X is not in the palette; used the nearest, slot %d (distance %.0f)" % (rgb + (i, d)))
     for sym, g, path, w, h, data, pix in converted:
         if sym.endswith("_left"):
             continue
