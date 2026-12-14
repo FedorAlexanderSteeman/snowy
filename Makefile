@@ -18,7 +18,13 @@ OBJS    := $(SRCS:src/%.c=$(BUILD)/%.o)
 # "py" launcher. Override with:  make PYTHON=python3
 PYTHON  ?= $(firstword $(wildcard .venv/Scripts/python.exe .venv/bin/python) py)
 
-CFLAGS  := --coco -O2 -Isrc
+# Self-erasing pictures (see src/config.h). 0 = off: every step erases its trail, which is always safe.
+# 2 = every picture of every sprite group has a 2-pixel background column along the edge it walks away
+# from (left edge on right-facing pictures), so a plain sideways step is simply drawn. Set it to 2 only
+# when all your sprite PNGs have that column: the converter lists any that do not.
+TRAIL_PX := 0
+
+CFLAGS  := --coco -O2 -Isrc -DTRAIL_PX=$(TRAIL_PX)
 LDFLAGS := --coco --limit=7800        # fail the build if the program grows into the stack
 
 # ---- Artwork --------------------------------------------------------------------------
@@ -35,9 +41,13 @@ GFX_SPECS := \
     imp:walk2=assets/imp4.png \
     tile=assets/platform1.png
 GFX_PNGS  := assets/palette.png $(foreach s,$(GFX_SPECS),$(word 2,$(subst =, ,$(s))))
-# The 16 screen colours come from assets/palette.png (reading order, slot 0 = transparent/background);
-# every picture is mapped to its nearest colours. --bg is the colour slot 0 shows on screen.
-GFX_OPTS  := --bg 000055 --palette assets/palette.png
+# The 16 screen colours come from assets/palette.png (reading order); every picture is mapped to its
+# nearest colours. Slot 0 is the BACKGROUND: palette.png leaves it transparent, and the colour it
+# shows on screen is BG below. Every pixel with palette index 0 (the cleared screen, erased areas, and
+# the transparent pixels of every picture) shows this colour. BG is RRGGBB in hex; the screen can only
+# show 00, 55, AA or FF per channel, so it is rounded to the nearest (000055 shows as 000055).
+BG        := 000055
+GFX_OPTS  := --bg $(BG) --palette assets/palette.png --trail $(TRAIL_PX)
 
 all: $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).dsk
 
@@ -50,7 +60,7 @@ $(BUILD)/$(TARGET).bin: $(OBJS)
 
 # Regenerate the graphics data whenever a PNG (or the converter) is newer than the output.
 # The .h is written by the same run, so it just follows the .c.
-src/gfx_data.c: $(GFX_PNGS) tools/png2gfx.py
+src/gfx_data.c: $(GFX_PNGS) tools/png2gfx.py Makefile
 	@$(PYTHON) -c "import PIL" 2>/dev/null || { \
 	    echo "Pillow is missing for '$(PYTHON)'. Install it:  $(PYTHON) -m pip install pillow"; exit 1; }
 	$(PYTHON) tools/png2gfx.py --out src/gfx_data $(GFX_OPTS) $(GFX_SPECS)

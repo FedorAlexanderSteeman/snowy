@@ -14,7 +14,21 @@
 
 /* Add the imp, a second character that patrols back and forth on its own (see patrol.c). */
 #ifndef DEMO_PATROL
-#define DEMO_PATROL     1
+#define DEMO_PATROL     0
+#endif
+
+/* ---- Self-erasing pictures ---------------------------------------------------------------------
+   TRAIL_PX is set in the Makefile (one place, so the converter's check and the code agree).
+   0 = off: every sprite step erases the strip it leaves behind.
+   2 = your pictures carry their own trail: each right-facing picture has 2 pixels (one byte) of
+       background colour along its LEFT edge, which a left-facing picture (the mirror image) has along
+       its RIGHT edge. A sprite that steps sideways, in the direction it faces, by exactly that many
+       pixels is then simply drawn: the background column in the picture rubs out the trail, and no
+       separate erase is needed. Jumps, direction changes and anything near a platform tile still
+       erase, so they never leave traces. Only turn this on once every frame of every sprite group has
+       the column (png2gfx.py checks the PNGs and tells you which do not). */
+#ifndef TRAIL_PX
+#define TRAIL_PX        0
 #endif
 
 /* ---- Game tuning -------------------------------------------------------------------------- */

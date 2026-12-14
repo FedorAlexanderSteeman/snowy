@@ -48,7 +48,7 @@ static void patrol_update(Entity *self)
 static void patrol_draw(Entity *self)
 {
     Patrol *p = (Patrol *)self;
-    sprite_draw(&p->spr, animator_picture(&p->anim, p->facing_left));
+    sprite_draw(&p->spr, animator_picture(&p->anim, p->facing_left), p->facing_left);
 }
 
 void patrol_init(Patrol *p, unsigned int start_x)

@@ -143,7 +143,7 @@ static void snowy_draw(Entity *self)
 
     /* The sprite remembers what is on screen and does the least work needed to make it right:
        nothing if nothing changed, and it repaints platform tiles Snowy walks in front of. */
-    sprite_draw(&s->spr, animator_picture(&s->anim, s->facing_left));
+    sprite_draw(&s->spr, animator_picture(&s->anim, s->facing_left), s->facing_left);
 }
 
 void snowy_init(Snowy *s)

@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--palette", metavar="PNG", help="image holding the 16 palette colours in reading order; slot 0 = transparent")
     ap.add_argument("--map", action="append", default=[], metavar="FROM=TO",
                     help="replace source colour FROM by TO (RRGGBB) before rounding; repeatable")
+    ap.add_argument("--trail", type=int, default=0, metavar="PX",
+                    help="check (read-only) that the PX leftmost pixel columns of every sprite-group picture are empty")
     ap.add_argument("--preview", action="store_true", help="also print each image as ASCII art")
     ap.add_argument("images", nargs="+", help="[GROUP:]NAME=file.png")
     args = ap.parse_args()
@@ -232,6 +234,25 @@ def main():
         for x, y, a in semi:
             lines.append(f"  {os.path.basename(path)}: pixel ({x},{y}) is semi-transparent (alpha {a}); "
                          f"{'drawn as a solid pixel' if a >= 128 else 'treated as transparent'}")
+    # Trail column check (only with --trail PX): each right-facing picture of a sprite group must keep its
+    # leftmost PX columns empty (background), because a sprite stepping sideways then needs no separate
+    # erase. The mirrored left-facing copy automatically has them on its right edge. Read-only.
+    if args.trail:
+        bad = []
+        for sym, g, path, w, h, data, pix in converted:
+            if g is None or sym.endswith("_left"):
+                continue
+            filled = [(x, y) for y in range(h) for x in range(args.trail) if pix[y * w + x] != 0]
+            if filled:
+                bad.append(f"  {os.path.basename(path)}: {len(filled)} non-background pixel(s) in the leftmost "
+                           f"{args.trail} columns, first at x={filled[0][0]} y={filled[0][1]} "
+                           f"(of the {w}-pixel-wide frame, after any padding)")
+        if bad:
+            lines.append("TRAIL CHECK: these pictures do not have an empty background column on their left edge, so "
+                         "TRAIL_PX must stay 0 until they do:")
+            lines += bad
+        else:
+            lines.append(f"trail check: every sprite picture has {args.trail} empty background pixel columns on its left edge")
     print("colour check (your pictures are not changed):" if lines else "colour check: every colour is an exact palette colour")
     for ln in lines:
         print(ln)

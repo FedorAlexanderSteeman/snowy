@@ -59,7 +59,7 @@ Colours: the palette values are for an **RGB** monitor. If the emulator is set t
 | `assets/imp2/3/4.png` | the imp: stand, walk 1, walk 2, facing right |
 | `assets/platform1.png` | the platform tile, 16 wide x 12 tall |
 | `tools/png2gfx.py` | PNGs -> `src/gfx_data.c/.h` (4 bits per pixel, the palette from `palette.png`, mirrored copies) |
-| `src/config.h` | **the knobs**: high-speed CPU, demo patrol, step and animation speeds (Snowy's and the imp's) |
+| `src/config.h` | **the knobs**: high-speed CPU, demo patrol, step and animation speeds (Snowy's and the imp's). `TRAIL_PX` is set in the Makefile |
 | `src/main.c` | start-up, then the frame loop: vsync, read keys, `update` + `draw` every entity in order |
 | `src/entity.h` | what an entity is: two function pointers, `update` and `draw` |
 | `src/anim.c/.h` | animations as data (a list of pictures, each with its own frame count) and the `Animator` that tracks position in one |
@@ -152,6 +152,27 @@ gives one jump, not a bounce: a new key press is needed for the next one.
 * **Not done yet:** nothing blocks him, so he can jump into a platform above him, and he cannot land on a
   platform. While he overlaps a platform tile, the opaque picture shows a background-coloured box (no
   transparency yet).
+
+**Self-erasing pictures (`TRAIL_PX`, off by default).** Erasing the strip a sideways step leaves behind costs about a
+third of a step frame. If your pictures carry their own empty column, that erase is not needed. Nothing in the
+generated data is changed; the column is part of your PNGs.
+* **What the pictures need:** every frame of every sprite group (Snowy's, the imp's), drawn facing right, has its
+  leftmost 2 pixels (one byte) empty/transparent, so a frame is 14 pixels wide instead of 12 and the body sits in
+  the right 12. The converter mirrors each frame for the left-facing copy, so those get the empty column on their
+  right edge automatically. All frames of a group must have the column, including standing and the jump pictures.
+* **Turning it on:** set `TRAIL_PX := 2` in the Makefile and run `make`. Every build then prints a read-only
+  "trail check" listing any picture whose leftmost 2 columns are not empty; leave `TRAIL_PX` at 0 until the list
+  is empty, because pictures without the column would leave trails. Your PNGs and the generated data are never
+  written to.
+* **When a step needs no erase:** only a step of exactly `TRAIL_PX` pixels, sideways, in the direction the sprite
+  faces, with the same facing as the previous frame, and with no platform tile in the area. The picture's empty
+  column then covers the one thing a step uncovers, so the sprite is simply drawn.
+* **Everything else still erases, so it cannot leave traces:** any vertical movement (every jump step), a sprite
+  that turns round while moving (its old trailing edge was its body, not background), a step of any other size,
+  and anything near a platform tile (the empty column would paint over the tile).
+* **Side effects:** the picture's x position is its left edge, including the empty column, so the body sits
+  2 pixels in from x when facing right and flush to x when facing left, and a sprite's maximum x is 2 pixels lower
+  (the picture is wider). With `TRAIL_PX` at 0 nothing changes.
 
 **Facing and mirroring:** the converter makes a mirrored copy of every Snowy picture
 (`..._left_pixels`). All Snowy pictures are padded to the largest (12x24), feet aligned at the bottom.

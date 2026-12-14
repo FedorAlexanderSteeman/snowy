@@ -8,6 +8,9 @@
  *   - otherwise       -> repaint the background where the old picture was and the new one will
  *                        not be (from the level map, so platform tiles come back), then copy the
  *                        new picture over its own rectangle.
+ *   - exception (TRAIL_PX in config.h): a plain sideways step in the direction the sprite faces,
+ *                        away from any platform tile, needs no erase, because the picture carries a
+ *                        background column along its trailing edge. It is simply drawn.
  *
  * Pictures are opaque rectangles for now: palette index 0 in a picture shows as the background
  * colour, so a sprite in front of a platform tile shows a background-coloured box around itself.
@@ -23,11 +26,13 @@ typedef struct {
     /* ---- what is on screen: maintained by sprite_draw ---- */
     const unsigned char *drawn;    /* picture currently shown; 0 = nothing drawn yet */
     unsigned int drawn_x, drawn_y; /* and where */
+    unsigned char drawn_facing_left; /* and which way it faced */
 } Sprite;
 
 void sprite_init(Sprite *sp, unsigned int x, unsigned int y, unsigned char w_bytes, unsigned char h);
 
-/* Make the screen show 'pic' at (sp->x, sp->y). Cheap if nothing has changed since last time. */
-void sprite_draw(Sprite *sp, const unsigned char *pic);
+/* Make the screen show 'pic' at (sp->x, sp->y). 'facing_left' is the direction 'pic' faces. Cheap if
+   nothing has changed since last time. */
+void sprite_draw(Sprite *sp, const unsigned char *pic, unsigned char facing_left);
 
 #endif

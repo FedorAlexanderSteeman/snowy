@@ -93,6 +93,19 @@ void level_draw(void)
     r0 = row_of_y[(y)]; \
     r1 = row_of_y[(y) + (h) - 1]
 
+unsigned char level_touches_tiles(unsigned int x, unsigned int y,
+                                  unsigned char w_bytes, unsigned char h)
+{
+    unsigned char c, r, c0, c1, r0, r1;
+
+    CELL_RANGE(x, y, w_bytes, h);
+    for (r = r0; r <= r1; ++r)
+        for (c = c0; c <= c1; ++c)
+            if (level_rows[r][c] == '#')
+                return 1;
+    return 0;
+}
+
 void level_restore(unsigned int x, unsigned int y, unsigned char w_bytes, unsigned char h)
 {
     unsigned char c, r, c0, c1, r0, r1;

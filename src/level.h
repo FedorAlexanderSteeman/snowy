@@ -47,6 +47,11 @@ unsigned char level_has_tile(unsigned char col, unsigned char row);
 /* Draw the whole background: every tile in the map. Call once, after gfx_init(). */
 void level_draw(void);
 
+/* Does any platform tile touch this rectangle? (Same rectangle convention as gfx_blit: x in pixels and
+   even, width in bytes, height in rows. It must lie on the screen.) */
+unsigned char level_touches_tiles(unsigned int x, unsigned int y,
+                                  unsigned char w_bytes, unsigned char h);
+
 /* Repaint the background inside a rectangle (same convention as gfx_blit: x in pixels and even,
    width in bytes, height in rows, on the screen): background colour, then whatever parts of
    platform tiles fall inside it. Used to rub out the part of a moving sprite that it uncovers. */
