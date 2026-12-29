@@ -15,8 +15,8 @@
 /* The value for two background pixels (palette index 0 in both nibbles). */
 #define GFX_BACKGROUND   0x00
 
-/* Switch the GIME into 320x192x16 graphics, load the palette (border = black), optionally run the
-   CPU at double speed (config.h), and clear the screen to palette index 0. */
+/* Switch the GIME into 320x192x16 graphics, load the palette (border = black), run the CPU at double
+   speed (1.79 MHz), and clear the screen to palette index 0. */
 void gfx_init(const unsigned char *palette16);
 
 /* Copy a picture to the screen: w_bytes bytes (= 2 * w_bytes pixels) by h rows, top-left corner

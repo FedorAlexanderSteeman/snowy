@@ -15,23 +15,24 @@
 #endif
 
 /* ---- Animations -----------------------------------------------------------------------------
-   Each step: { picture facing right, picture facing left, frames it stays on screen }. */
+   Each step: { picture number, frames it stays on screen, lift }. */
 
 /* Standing still: one picture. 255 frames, then it simply loops, so it never visibly changes.
-   Each step is { picture facing right, picture facing left, frames, lift }. Lift is how many pixels
+   Each step is { picture number, frames, lift }. The picture number is SNOWY_xxx from gfx_data.h (the
+   right-facing picture; the left-facing one is that + 1, chosen when drawing). Lift is how many pixels
    the step raises Snowy above the floor: 0 for everything except the jump. */
 static const AnimStep idle_steps[] = {
-    { snowy_stand_pixels, snowy_stand_left_pixels, 255, 0 }
+    { SNOWY_STAND, 255, 0 }
 };
 
 /* Walking: stand, walk 1, stand, walk 2, looping. This list starts at walk 1 (the cycle
    "stand, walk 1, stand, walk 2" entered one step in) so the legs move the moment a key is
    pressed. To try a different rhythm, change the order or the frame counts. */
 static const AnimStep walk_steps[] = {
-    { snowy_walk1_pixels, snowy_walk1_left_pixels, FRAMES_PER_ANIM, 0 },
-    { snowy_stand_pixels, snowy_stand_left_pixels, FRAMES_PER_ANIM, 0 },
-    { snowy_walk2_pixels, snowy_walk2_left_pixels, FRAMES_PER_ANIM, 0 },
-    { snowy_stand_pixels, snowy_stand_left_pixels, FRAMES_PER_ANIM, 0 }
+    { SNOWY_WALK1, FRAMES_PER_ANIM, 0 },
+    { SNOWY_STAND, FRAMES_PER_ANIM, 0 },
+    { SNOWY_WALK2, FRAMES_PER_ANIM, 0 },
+    { SNOWY_STAND, FRAMES_PER_ANIM, 0 }
 };
 
 /* Jumping. The pictures follow the sequence  2 3 5 6 6 3 2  (assets/snowy2.png, snowy3.png, snowy5.png,
@@ -46,20 +47,21 @@ static const AnimStep walk_steps[] = {
    Heights above the floor, step by step: 8, 22, 36, 44, 36, 22, 8, 0. The whole jump lasts 32 frames,
    a little over half a second. Change the numbers to change the feel of the jump. */
 static const AnimStep jump_steps[] = {
-    /* picture facing right,   picture facing left,      frames, lift  */
-    { snowy_stand_pixels, snowy_stand_left_pixels,         2,     8 },   /* push off     (snowy2) */
-    { snowy_walk1_pixels, snowy_walk1_left_pixels,         3,    22 },   /* rising       (snowy3) */
-    { snowy_jump1_pixels, snowy_jump1_left_pixels,         5,    36 },   /* rising       (snowy5) */
-    { snowy_jump2_pixels, snowy_jump2_left_pixels,        10,    44 },   /* the top      (snowy6) */
-    { snowy_jump2_pixels, snowy_jump2_left_pixels,         5,    36 },   /* falling      (snowy6) */
-    { snowy_walk1_pixels, snowy_walk1_left_pixels,         3,    22 },   /* falling      (snowy3) */
-    { snowy_stand_pixels, snowy_stand_left_pixels,         2,     8 },   /* nearly down  (snowy2) */
-    { snowy_stand_pixels, snowy_stand_left_pixels,         2,     0 }    /* touchdown    (snowy2) */
+    /* picture number, frames, lift (pixels above the floor) */
+    { SNOWY_STAND, 2, 8 },   /* push off     (snowy2) */
+    { SNOWY_WALK1, 3, 22 },   /* rising       (snowy3) */
+    { SNOWY_JUMP1, 5, 36 },   /* rising       (snowy5) */
+    { SNOWY_JUMP2, 10, 44 },   /* the top      (snowy6) */
+    { SNOWY_JUMP2, 5, 36 },   /* falling      (snowy6) */
+    { SNOWY_WALK1, 3, 22 },   /* falling      (snowy3) */
+    { SNOWY_STAND, 2, 8 },   /* nearly down  (snowy2) */
+    { SNOWY_STAND, 2, 0 }    /* touchdown    (snowy2) */
 };
 
-const Anim snowy_anim_idle = { idle_steps, 1, 1 };   /* 1 step, loops */
-const Anim snowy_anim_walk = { walk_steps, 4, 1 };   /* 4 steps, loops */
-const Anim snowy_anim_jump = { jump_steps, 8, 0 };   /* 8 steps, plays once */
+/* The animations, as arguments for animator_play(): the steps, how many there are, and whether they loop. */
+#define IDLE  idle_steps, ARRAY_LEN(idle_steps), 1
+#define WALK  walk_steps, ARRAY_LEN(walk_steps), 1
+#define JUMP  jump_steps, ARRAY_LEN(jump_steps), 0      /* plays once */
 
 /* ---- update: Snowy decides what to do this frame ---------------------------------------------- */
 
@@ -79,11 +81,11 @@ static void snowy_update(Entity *self)
         s->facing_left = 0;
 
     /* ---- Up on the floor starts a jump (even while walking, which keeps going in the air). ---- */
-    if (jump_pressed && s->anim.anim != &snowy_anim_jump)
-        animator_play(&s->anim, &snowy_anim_jump);
+    if (jump_pressed && s->anim.steps != jump_steps)
+        animator_play(&s->anim, JUMP);
 
     /* ---- In the air. ---- */
-    if (s->anim.anim == &snowy_anim_jump) {
+    if (s->anim.steps == jump_steps) {
         /* He can still steer: while a direction key is held he keeps moving sideways at walking speed,
            so he can jump straight up or diagonally. Let go and he goes straight up and down. */
         if ((input.left && !input.right && s->spr.x > WALK_MIN_X) ||
@@ -98,7 +100,7 @@ static void snowy_update(Entity *self)
 
         animator_tick(&s->anim);
         if (s->anim.done) {                        /* the last step has been shown: he has landed */
-            animator_play(&s->anim, &snowy_anim_idle);
+            animator_play(&s->anim, IDLE);
             s->spr.y = STANDING_Y;
         } else {
             s->spr.y = STANDING_Y - animator_lift(&s->anim);   /* the height this step wants */
@@ -116,10 +118,10 @@ static void snowy_update(Entity *self)
 
     if (walking) {
         /* Just started walking? Make the very first step happen right away. */
-        if (s->anim.anim != &snowy_anim_walk)
+        if (s->anim.steps != walk_steps)
             s->step_timer = FRAMES_PER_STEP - 1;
 
-        animator_play(&s->anim, &snowy_anim_walk);
+        animator_play(&s->anim, WALK);
 
         /* One step every FRAMES_PER_STEP frames. */
         if (++s->step_timer >= FRAMES_PER_STEP) {
@@ -128,7 +130,7 @@ static void snowy_update(Entity *self)
         }
     } else {
         /* Idle, or pushing against an edge: stand still. */
-        animator_play(&s->anim, &snowy_anim_idle);
+        animator_play(&s->anim, IDLE);
         s->step_timer = 0;
     }
 
@@ -143,7 +145,7 @@ static void snowy_draw(Entity *self)
 
     /* The sprite remembers what is on screen and does the least work needed to make it right:
        nothing if nothing changed, and it repaints platform tiles Snowy walks in front of. */
-    sprite_draw(&s->spr, animator_picture(&s->anim, s->facing_left), s->facing_left);
+    sprite_draw(&s->spr, snowy_pixels + (unsigned int)animator_pic(&s->anim, s->facing_left) * SNOWY_PIC_BYTES);
 }
 
 void snowy_init(Snowy *s)
@@ -154,8 +156,8 @@ void snowy_init(Snowy *s)
     /* Centred on the floor: x = 154, which is even. */
     sprite_init(&s->spr, (SCREEN_W_PX - SNOWY_W_PX) / 2, STANDING_Y, SNOWY_W_BYTES, SNOWY_H);
     s->facing_left = 0;
-    s->anim.anim = 0;                          /* no animation yet ... */
-    animator_play(&s->anim, &snowy_anim_idle); /* ... so this starts the idle one */
+    s->anim.steps = 0;                         /* no animation yet ... */
+    animator_play(&s->anim, IDLE);             /* ... so this starts the idle one */
     s->step_timer = 0;
     s->up_was_down = 0;
 }

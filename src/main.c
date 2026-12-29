@@ -5,23 +5,18 @@
  * entities in order, letting each one update its own state and draw itself. main() neither knows
  * nor cares what the entities are or what they are doing; see entity.h.
  */
-#include "config.h"
 #include "level.h"
 #include "gfx.h"
 #include "gfx_data.h"
 #include "input.h"
 #include "entity.h"
 #include "snowy.h"
-#if DEMO_PATROL
 #include "patrol.h"
-#endif
 
-#define MAX_ENTITIES 8
+#define MAX_ENTITIES 4
 
 static Snowy snowy;
-#if DEMO_PATROL
-static Patrol patrol;
-#endif
+static Patrol imp;
 
 static Entity *entities[MAX_ENTITIES];   /* processed in this order every frame */
 static unsigned char entity_count;
@@ -34,16 +29,14 @@ int main(void)
     gfx_init(game_palette);
 
     /* The background: the floor and the platforms from the level map. Drawn once here; after that,
-       sprite_draw() repaints parts of it on demand when something walks in front of it. */
+       sprite_draw() repaints parts of it on demand when something moves across it. */
     level_draw();
 
     /* Create the entities and put them in the list. Snowy goes first. */
     snowy_init(&snowy);
     entities[entity_count++] = &snowy.base;
-#if DEMO_PATROL
-    patrol_init(&patrol, 16);
-    entities[entity_count++] = &patrol.base;
-#endif
+    patrol_init(&imp, 16);
+    entities[entity_count++] = &imp.base;
 
     for (;;) {
         gfx_wait_vsync();

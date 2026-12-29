@@ -22,11 +22,6 @@ typedef struct {
     unsigned char up_was_down;   /* was the Up arrow held last frame? (a jump needs a fresh key press) */
 } Snowy;
 
-/* The animations, public so other bears (patrol.c) can borrow them. */
-extern const Anim snowy_anim_idle;
-extern const Anim snowy_anim_walk;
-extern const Anim snowy_anim_jump;
-
 /* Put Snowy in the middle of the floor, standing still, facing right. */
 void snowy_init(Snowy *s);
 

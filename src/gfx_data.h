@@ -4,68 +4,34 @@
 
 extern const unsigned char game_palette[16];   /* index 0 = background */
 
-/* sprite group 'snowy': every frame is the same size */
-#define SNOWY_W_PX     12
-#define SNOWY_W_BYTES  6
-#define SNOWY_H        24
+/* sprite group 'snowy': every picture is the same size and they sit one after another in snowy_pixels */
+#define SNOWY_W_PX       12
+#define SNOWY_W_BYTES    6
+#define SNOWY_H          24
+#define SNOWY_PIC_BYTES  144    /* bytes in one picture */
+/* picture numbers (facing right; add 1 for the mirrored, left-facing picture) */
+#define SNOWY_STAND    0      /* snowy2.png */
+#define SNOWY_WALK1    2      /* snowy3.png */
+#define SNOWY_WALK2    4      /* snowy4.png */
+#define SNOWY_JUMP1    6      /* snowy5.png */
+#define SNOWY_JUMP2    8      /* snowy6.png */
+extern const unsigned char snowy_pixels[1440];
 
-/* sprite group 'imp': every frame is the same size */
-#define IMP_W_PX     12
-#define IMP_W_BYTES  6
-#define IMP_H        24
+/* sprite group 'imp': every picture is the same size and they sit one after another in imp_pixels */
+#define IMP_W_PX       12
+#define IMP_W_BYTES    6
+#define IMP_H          24
+#define IMP_PIC_BYTES  144    /* bytes in one picture */
+/* picture numbers (facing right; add 1 for the mirrored, left-facing picture) */
+#define IMP_STAND    0      /* imp2.png */
+#define IMP_WALK1    2      /* imp3.png */
+#define IMP_WALK2    4      /* imp4.png */
+extern const unsigned char imp_pixels[864];
 
 /* assets/platform1.png */
 #define TILE_W_PX     16
 #define TILE_W_BYTES  8
 #define TILE_H        12
 extern const unsigned char tile_pixels[96];
-
-/* assets/snowy2.png */
-extern const unsigned char snowy_stand_pixels[144];
-
-/* assets/snowy2.png (mirrored) */
-extern const unsigned char snowy_stand_left_pixels[144];
-
-/* assets/snowy3.png */
-extern const unsigned char snowy_walk1_pixels[144];
-
-/* assets/snowy3.png (mirrored) */
-extern const unsigned char snowy_walk1_left_pixels[144];
-
-/* assets/snowy4.png */
-extern const unsigned char snowy_walk2_pixels[144];
-
-/* assets/snowy4.png (mirrored) */
-extern const unsigned char snowy_walk2_left_pixels[144];
-
-/* assets/snowy5.png */
-extern const unsigned char snowy_jump1_pixels[144];
-
-/* assets/snowy5.png (mirrored) */
-extern const unsigned char snowy_jump1_left_pixels[144];
-
-/* assets/snowy6.png */
-extern const unsigned char snowy_jump2_pixels[144];
-
-/* assets/snowy6.png (mirrored) */
-extern const unsigned char snowy_jump2_left_pixels[144];
-
-/* assets/imp2.png */
-extern const unsigned char imp_stand_pixels[144];
-
-/* assets/imp2.png (mirrored) */
-extern const unsigned char imp_stand_left_pixels[144];
-
-/* assets/imp3.png */
-extern const unsigned char imp_walk1_pixels[144];
-
-/* assets/imp3.png (mirrored) */
-extern const unsigned char imp_walk1_left_pixels[144];
-
-/* assets/imp4.png */
-extern const unsigned char imp_walk2_pixels[144];
-
-/* assets/imp4.png (mirrored) */
-extern const unsigned char imp_walk2_left_pixels[144];
 
 #endif

@@ -1,15 +1,14 @@
 #include "level.h"
 
 /* ---- Looking up cells ---------------------------------------------------------------------------
-   Tiles are 16 pixels wide, so the column of a screen pixel is found by shifting x right by 4. Their
-   height is 12, and dividing by 12 on a 6809 is slow, so level_draw() fills in a table that says which
-   tile row each screen line belongs to, and everything else just looks the answer up. */
+   Tiles are 16 pixels wide, so the column of a screen pixel is found by shifting x right by 4. They are
+   12 pixels tall, and dividing by 12 is slow on a 6809, so the row of a screen line y is worked out as
+   ((y / 4) * 43) / 128, which equals y / 12 for every line 0..191 (checked) and costs one small multiply. */
 #if TILE_W_PX != 16
 #error level.c assumes tiles 16 pixels wide
 #endif
 #define COL_SHIFT   4
-
-static unsigned char row_of_y[SCREEN_H];
+#define ROW_OF(y)   ((unsigned char)((((y) >> 2) * 43) >> 7))
 
 /* ---- The map ----------------------------------------------------------------------------------
    One string per row of tiles, top row first, exactly 20 characters each. '#' = platform tile,
@@ -30,7 +29,7 @@ static unsigned char row_of_y[SCREEN_H];
 #if TILE_H != 12
 #error level.c has a map for 16 x 12 tiles only: edit the map (and the notes above) for another height
 #endif
-static const char *const level_rows[LEVEL_ROWS] = {
+static const char level_rows[LEVEL_ROWS][LEVEL_COLS + 1] = {
     "....................",   /* row  0, y =   0 */
     "....................",   /* row  1, y =  12 */
     "....................",   /* row  2, y =  24 */
@@ -56,26 +55,11 @@ unsigned int level_step_x(unsigned int x, unsigned char facing_left)
     return (x + STEP_PX < WALK_MAX_X) ? (unsigned int)(x + STEP_PX) : (unsigned int)WALK_MAX_X;
 }
 
-unsigned char level_has_tile(unsigned char col, unsigned char row)
-{
-    return level_rows[row][col] == '#';
-}
-
 void level_draw(void)
 {
-    unsigned char c, r, run;
-    unsigned int y;
+    unsigned char c, r;
     const char *row;
 
-    /* Build the table that says which tile row each screen line belongs to: count up, moving to the
-       next row after every TILE_H lines. */
-    r = 0; run = 0;
-    for (y = 0; y < SCREEN_H; ++y) {
-        row_of_y[y] = r;
-        if (++run == TILE_H) { run = 0; ++r; }
-    }
-
-    /* Draw every tile in the map. */
     for (r = 0; r < LEVEL_ROWS; ++r) {
         row = level_rows[r];
         for (c = 0; c < LEVEL_COLS; ++c)
@@ -85,26 +69,12 @@ void level_draw(void)
     }
 }
 
-/* The range of cells (columns c0..c1, rows r0..r1) that a rectangle touches. (Needs the row table
-   built by level_draw().) */
+/* The range of cells (columns c0..c1, rows r0..r1) that a rectangle touches.  */
 #define CELL_RANGE(x, y, w_bytes, h) \
     c0 = (unsigned char)((x) >> COL_SHIFT); \
     c1 = (unsigned char)(((x) + ((unsigned int)(w_bytes) << 1) - 1) >> COL_SHIFT); \
-    r0 = row_of_y[(y)]; \
-    r1 = row_of_y[(y) + (h) - 1]
-
-unsigned char level_touches_tiles(unsigned int x, unsigned int y,
-                                  unsigned char w_bytes, unsigned char h)
-{
-    unsigned char c, r, c0, c1, r0, r1;
-
-    CELL_RANGE(x, y, w_bytes, h);
-    for (r = r0; r <= r1; ++r)
-        for (c = c0; c <= c1; ++c)
-            if (level_rows[r][c] == '#')
-                return 1;
-    return 0;
-}
+    r0 = ROW_OF(y); \
+    r1 = ROW_OF((y) + (h) - 1)
 
 void level_restore(unsigned int x, unsigned int y, unsigned char w_bytes, unsigned char h)
 {

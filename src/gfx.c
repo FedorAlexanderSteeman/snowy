@@ -19,7 +19,6 @@
  * ONCE, sets up the window, and then walks down the rows with a simple "add 160" for each row.
  */
 #include <cmoc.h>
-#include "config.h"
 #include "gfx.h"
 
 /* ---- Hardware access ----------------------------------------------------------------------------
@@ -57,11 +56,8 @@ static unsigned char pia_sink;   /* somewhere to put reads whose value we do not
 #define MMU_SLOT6  REG(0xFFA6)  /* CPU $C000-$DFFF */
 
 #define SCREEN_BLOCK0   0x30    /* first RAM block of the screen (physical $60000) */
-#define SCREEN_BYTES    30720U  /* 160 * 192 */
-
-/* The window is 24 KB. Starting at most 8 KB into its first block, it still holds this many whole
-   screen rows. Taller pictures are drawn in chunks of this many rows. */
-#define MAX_ROWS        100
+/* The window is 24 KB. Starting at most 8 KB into its first block, it still holds 100 whole screen
+   rows, so no picture may be taller than 100 rows (ours are 24). */
 
 /* Point the window at the screen byte 'off' (an offset from the start of the screen) and return
    the CPU address of that byte. The bytes after it, up to 16 KB further on, follow on contiguously. */
@@ -78,19 +74,11 @@ static unsigned char *map_window(unsigned int off)
 void gfx_init(const unsigned char *palette16)
 {
     unsigned char i, blk;
-    unsigned char saved4, saved5, saved6;
 
     /* We poll the hardware ourselves; keep Basic's interrupt handlers out of the picture. */
     MASK_INTERRUPTS
 
-#if GFX_HIGH_SPEED
-    SAM_HIGH_SPEED = 0;                  /* the value written does not matter; the write is the switch */
-#endif
-
-    /* The MMU registers can be read back; the top two bits are not used, so mask them off. */
-    saved4 = MMU_SLOT4 & 0x3F;
-    saved5 = MMU_SLOT5 & 0x3F;
-    saved6 = MMU_SLOT6 & 0x3F;
+    SAM_HIGH_SPEED = 0;                  /* 1.79 MHz instead of 0.89; the value written does not matter */
 
     /* Palette */
     for (i = 0; i < 16; ++i)
@@ -109,42 +97,24 @@ void gfx_init(const unsigned char *palette16)
        memset16 writes two bytes per step, about twice as fast as memset. */
     for (blk = 0; blk < 4; ++blk)
         memset16(map_window((unsigned int)blk << 13), 0, 0x2000 / 2);   /* block blk starts at blk * 8192 */
-
-    MMU_SLOT4 = saved4;
-    MMU_SLOT5 = saved5;
-    MMU_SLOT6 = saved6;
 }
 
 void gfx_blit_rect(unsigned int x_px, unsigned int y,
                    const unsigned char *pixels, unsigned char src_stride,
                    unsigned char w_bytes, unsigned char h)
 {
-    /* Remember what Basic had mapped so we can put it back afterwards. */
-    unsigned char saved4 = MMU_SLOT4 & 0x3F;
-    unsigned char saved5 = MMU_SLOT5 & 0x3F;
-    unsigned char saved6 = MMU_SLOT6 & 0x3F;
-    unsigned char rows, r;
     unsigned char *dst;
 
-    /* Normally one pass. Only a picture taller than MAX_ROWS needs more. */
-    while (h) {
-        rows = (h > MAX_ROWS) ? MAX_ROWS : h;
+    /* The one expensive calculation, done once: where does the top-left byte live? The window then
+       shows the screen from there on, so each next row is just 160 bytes further. (Basic never runs
+       again, so the window is left where it is afterwards.) */
+    dst = map_window(y * SCREEN_ROW_BYTES + (x_px >> 1));
 
-        /* The one expensive calculation, done once per chunk: where does the top-left byte live? */
-        dst = map_window(y * SCREEN_ROW_BYTES + (x_px >> 1));
-
-        for (r = 0; r < rows; ++r) {
-            memcpy(dst, pixels, w_bytes);   /* one row of the picture */
-            pixels += src_stride;           /* next row of the picture ... */
-            dst += SCREEN_ROW_BYTES;        /* ... goes one screen row down: just add 160 */
-        }
-        y += rows;
-        h -= rows;
+    while (h--) {
+        memcpy(dst, pixels, w_bytes);       /* one row of the picture */
+        pixels += src_stride;               /* next row of the picture ... */
+        dst += SCREEN_ROW_BYTES;            /* ... goes one screen row down: just add 160 */
     }
-
-    MMU_SLOT4 = saved4;
-    MMU_SLOT5 = saved5;
-    MMU_SLOT6 = saved6;
 }
 
 void gfx_blit(unsigned int x_px, unsigned int y,
@@ -157,27 +127,12 @@ void gfx_blit(unsigned int x_px, unsigned int y,
 void gfx_fill(unsigned int x_px, unsigned int y,
               unsigned char w_bytes, unsigned char h, unsigned char value)
 {
-    unsigned char saved4 = MMU_SLOT4 & 0x3F;
-    unsigned char saved5 = MMU_SLOT5 & 0x3F;
-    unsigned char saved6 = MMU_SLOT6 & 0x3F;
-    unsigned char rows, r;
-    unsigned char *dst;
+    unsigned char *dst = map_window(y * SCREEN_ROW_BYTES + (x_px >> 1));   /* once, as in gfx_blit_rect */
 
-    while (h) {
-        rows = (h > MAX_ROWS) ? MAX_ROWS : h;
-        dst = map_window(y * SCREEN_ROW_BYTES + (x_px >> 1));   /* once per chunk, as in gfx_blit_rect */
-
-        for (r = 0; r < rows; ++r) {
-            memset(dst, value, w_bytes);
-            dst += SCREEN_ROW_BYTES;
-        }
-        y += rows;
-        h -= rows;
+    while (h--) {
+        memset(dst, value, w_bytes);
+        dst += SCREEN_ROW_BYTES;
     }
-
-    MMU_SLOT4 = saved4;
-    MMU_SLOT5 = saved5;
-    MMU_SLOT6 = saved6;
 }
 
 void gfx_wait_vsync(void)

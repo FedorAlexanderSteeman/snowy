@@ -1,10 +1,12 @@
 #include "anim.h"
 
-void animator_play(Animator *a, const Anim *anim)
+void animator_play(Animator *a, const AnimStep *steps, unsigned char count, unsigned char loop)
 {
-    if (a->anim == anim)
+    if (a->steps == steps)
         return;                         /* already playing it: don't restart */
-    a->anim = anim;
+    a->steps = steps;
+    a->count = count;
+    a->loop = loop;
     a->index = 0;
     a->timer = 0;
     a->done = 0;
@@ -12,14 +14,12 @@ void animator_play(Animator *a, const Anim *anim)
 
 void animator_tick(Animator *a)
 {
-    const AnimStep *step = &a->anim->steps[a->index];
-
     /* Has the current step been on screen for its full duration? */
-    if (a->timer >= step->frames) {
-        if (a->index + 1 < a->anim->count) {
+    if (a->timer >= a->steps[a->index].frames) {
+        if (a->index + 1 < a->count) {
             ++a->index;                 /* next step */
             a->timer = 0;
-        } else if (a->anim->loop) {
+        } else if (a->loop) {
             a->index = 0;               /* back to the start */
             a->timer = 0;
         } else {
@@ -30,13 +30,12 @@ void animator_tick(Animator *a)
     ++a->timer;                         /* this frame counts towards the (new) current step */
 }
 
-const unsigned char *animator_picture(const Animator *a, unsigned char facing_left)
+unsigned char animator_pic(const Animator *a, unsigned char facing_left)
 {
-    const AnimStep *step = &a->anim->steps[a->index];
-    return facing_left ? step->left : step->right;
+    return a->steps[a->index].pic + facing_left;
 }
 
 unsigned char animator_lift(const Animator *a)
 {
-    return a->anim->steps[a->index].lift;
+    return a->steps[a->index].lift;
 }

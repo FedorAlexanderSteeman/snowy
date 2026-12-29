@@ -18,13 +18,7 @@ OBJS    := $(SRCS:src/%.c=$(BUILD)/%.o)
 # "py" launcher. Override with:  make PYTHON=python3
 PYTHON  ?= $(firstword $(wildcard .venv/Scripts/python.exe .venv/bin/python) py)
 
-# Self-erasing pictures (see src/config.h). 0 = off: every step erases its trail, which is always safe.
-# 2 = every picture of every sprite group has a 2-pixel background column along the edge it walks away
-# from (left edge on right-facing pictures), so a plain sideways step is simply drawn. Set it to 2 only
-# when all your sprite PNGs have that column: the converter lists any that do not.
-TRAIL_PX := 0
-
-CFLAGS  := --coco -O2 -Isrc -DTRAIL_PX=$(TRAIL_PX)
+CFLAGS  := --coco -O2 -Isrc
 LDFLAGS := --coco --limit=7800        # fail the build if the program grows into the stack
 
 # ---- Artwork --------------------------------------------------------------------------
@@ -47,7 +41,7 @@ GFX_PNGS  := assets/palette.png $(foreach s,$(GFX_SPECS),$(word 2,$(subst =, ,$(
 # the transparent pixels of every picture) shows this colour. BG is RRGGBB in hex; the screen can only
 # show 00, 55, AA or FF per channel, so it is rounded to the nearest (000055 shows as 000055).
 BG        := 000055
-GFX_OPTS  := --bg $(BG) --palette assets/palette.png --trail $(TRAIL_PX)
+GFX_OPTS  := --bg $(BG) --palette assets/palette.png
 
 all: $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).dsk
 
